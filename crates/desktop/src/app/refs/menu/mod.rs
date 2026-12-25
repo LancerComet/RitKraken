@@ -270,13 +270,26 @@ impl RefMenu {
         let delete_reason = if current {
             Some(tr!("app.ref_menu.in_use"))
         } else {
-            reason
+            reason.clone()
         };
         menu = menu.item(self.operation_item(
             delete_label(reference),
             request(RefOperation::Delete),
             delete_reason,
         ));
+        if reference.kind == RefKind::Tag {
+            for remote in &snapshot.remotes {
+                menu = menu.item(self.operation_item(
+                    tr!(
+                        "app.ref_menu.delete_remote_tag",
+                        name = &reference.name,
+                        remote = remote
+                    ),
+                    request(RefOperation::DeleteRemoteTag(remote.clone())),
+                    reason.clone(),
+                ));
+            }
+        }
         if !current {
             let head = CompareRef::head(snapshot);
             let compare = CompareRef::reference(reference);

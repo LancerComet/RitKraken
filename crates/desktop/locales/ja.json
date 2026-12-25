@@ -195,6 +195,7 @@
       "pulled": "リモートの変更を取得しました",
       "pushed": "ブランチをプッシュしました",
       "tag_pushed": "タグをプッシュしました",
+      "remote_tag_deleted": "リモートのタグを削除しました",
       "staged": "変更をステージしました",
       "stashed": "変更をスタッシュしました",
       "switched": "ブランチを切り替えました",
@@ -444,7 +445,10 @@
       "show_in_graph": "グラフに表示",
       "solo_in_graph": "グラフで単独表示",
       "remove_solo": "単独表示を解除",
-      "push_tag": "%{name} を %{remote} にプッシュ"
+      "push_tag": "%{name} を %{remote} にプッシュ",
+      "delete_remote_tag": "%{remote} から %{name} を削除",
+      "confirm_delete_remote_tag_title": "リモートのタグを削除",
+      "confirm_delete_remote_tag": "%{remote} からタグ「%{name}」を削除しますか？サーバー上のタグが削除されます。ローカルのタグは残ります。"
     },
     "remotes": {
       "add": "リモートを追加",

@@ -79,6 +79,21 @@ impl Client {
                     cx,
                 );
             }
+            RefOperation::DeleteRemoteTag(remote) => {
+                let message = tr!(
+                    "app.ref_menu.confirm_delete_remote_tag",
+                    name = &request.reference.name,
+                    remote = remote
+                );
+                DeleteDialog::open(
+                    id,
+                    tr!("app.ref_menu.confirm_delete_remote_tag_title"),
+                    message,
+                    RepoOperation::Reference(request),
+                    window,
+                    cx,
+                );
+            }
             RefOperation::Checkout | RefOperation::Delete | RefOperation::PushTag(_) => {
                 self.update_repo(id, Some(RepoOperation::Reference(request)), window, cx)
             }

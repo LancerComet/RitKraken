@@ -429,3 +429,68 @@ fn tags_push_their_reviewed_object_without_overwriting_a_different_remote_tag() 
     ));
     assert_eq!(remote_tag(&remote, "late"), None);
 }
+
+#[test]
+fn remote_tags_are_deleted_by_name_and_keep_the_local_tag() {
+    let (directory, repo) = fixture();
+    let remote = directory.path().join("remote.git");
+    support::git_output(command(None).args(["init", "--bare"]).arg(&remote));
+    git(
+        &repo,
+        &["remote", "add", "origin", remote.to_str().unwrap()],
+    );
+    let first = commit_file(&repo, "one", "one", "One");
+    git(&repo, &["tag", "moved"]);
+    git(&repo, &["tag", "kept"]);
+    git(&repo, &["tag", "-a", "release/one", "-m", "Release notes"]);
+    // A branch of the same name must survive the deletion of the tag.
+    git(
+        &repo,
+        &["push", "origin", "--tags", "main:refs/heads/moved"],
+    );
+    // The remote still has the old object: the usual reason to delete it is
+    // to publish the moved tag again.
+    let second = commit_file(&repo, "two", "two", "Two");
+    git(&repo, &["tag", "-f", "moved"]);
+    for name in ["moved", "release/one"] {
+        let delete = request(
+            &repo,
+            RefKind::Tag,
+            name,
+            RefOperation::DeleteRemoteTag("origin".into()),
+        );
+        repo.apply_ref_operation(&delete).unwrap();
+        assert_eq!(remote_tag(&remote, name), None);
+    }
+    assert_eq!(git(&repo, &["rev-parse", "refs/tags/moved"]).trim(), second);
+    git(&repo, &["rev-parse", "--verify", "refs/tags/release/one"]);
+    assert_eq!(remote_tag(&remote, "kept").as_deref(), Some(first.as_str()));
+    let branch = command(Some(&remote))
+        .args(["rev-parse", "--verify", "refs/heads/moved"])
+        .output()
+        .unwrap();
+    assert!(branch.status.success());
+
+    let push = request(
+        &repo,
+        RefKind::Tag,
+        "moved",
+        RefOperation::PushTag("origin".into()),
+    );
+    repo.apply_ref_operation(&push).unwrap();
+    assert_eq!(
+        remote_tag(&remote, "moved").as_deref(),
+        Some(second.as_str())
+    );
+
+    let missing = request(
+        &repo,
+        RefKind::Tag,
+        "kept",
+        RefOperation::DeleteRemoteTag("upstream".into()),
+    );
+    assert!(matches!(
+        repo.apply_ref_operation(&missing),
+        Err(Error::Rule(RuleError::MissingRemote(_)))
+    ));
+}

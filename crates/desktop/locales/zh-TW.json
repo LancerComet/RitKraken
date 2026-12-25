@@ -195,6 +195,7 @@
       "pulled": "已拉取遠端變更",
       "pushed": "分支已推送",
       "tag_pushed": "標籤已推送",
+      "remote_tag_deleted": "遠端標籤已刪除",
       "staged": "變更已暫存",
       "stashed": "變更已貯藏",
       "switched": "分支已切換",
@@ -444,7 +445,10 @@
       "show_in_graph": "在提交圖中顯示",
       "solo_in_graph": "在提交圖中單獨顯示",
       "remove_solo": "移除單獨顯示",
-      "push_tag": "推送 %{name} 至 %{remote}"
+      "push_tag": "推送 %{name} 至 %{remote}",
+      "delete_remote_tag": "從 %{remote} 刪除 %{name}",
+      "confirm_delete_remote_tag_title": "刪除遠端標籤",
+      "confirm_delete_remote_tag": "確定從 %{remote} 刪除標籤「%{name}」嗎？此操作會刪除伺服器上的標籤，本機標籤會保留。"
     },
     "remotes": {
       "add": "新增遠端",

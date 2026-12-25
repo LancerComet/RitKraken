@@ -195,6 +195,7 @@
       "pulled": "Remote changes pulled",
       "pushed": "Branch pushed",
       "tag_pushed": "Tag pushed",
+      "remote_tag_deleted": "Remote tag deleted",
       "staged": "Changes staged",
       "stashed": "Changes stashed",
       "switched": "Branch checked out",
@@ -444,7 +445,10 @@
       "show_in_graph": "Show in graph",
       "solo_in_graph": "Solo in graph",
       "remove_solo": "Remove from solo",
-      "push_tag": "Push %{name} to %{remote}"
+      "push_tag": "Push %{name} to %{remote}",
+      "delete_remote_tag": "Delete %{name} from %{remote}",
+      "confirm_delete_remote_tag_title": "Delete remote tag",
+      "confirm_delete_remote_tag": "Delete the tag \"%{name}\" from %{remote}? This deletes the tag from the server. The local tag is kept."
     },
     "remotes": {
       "add": "Add Remote",

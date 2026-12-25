@@ -149,6 +149,11 @@ impl RepoOperation {
             {
                 "app.notice.tag_pushed"
             }
+            Self::Reference(request)
+                if matches!(request.operation, git::RefOperation::DeleteRemoteTag(_)) =>
+            {
+                "app.notice.remote_tag_deleted"
+            }
             Self::Reference(_) => "app.ref_menu.completed",
             Self::CommitGraph(operation)
                 if matches!(operation.operation, git::CommitOperation::CherryPick { .. }) =>
@@ -183,7 +188,10 @@ impl RepoOperation {
             }
             Self::Push { .. } | Self::ForcePush(_) => ActiveOp::Push,
             Self::Reference(request)
-                if matches!(request.operation, git::RefOperation::PushTag(_)) =>
+                if matches!(
+                    request.operation,
+                    git::RefOperation::PushTag(_) | git::RefOperation::DeleteRemoteTag(_)
+                ) =>
             {
                 ActiveOp::Push
             }

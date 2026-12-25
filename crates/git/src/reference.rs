@@ -15,6 +15,10 @@ pub enum RefOperation {
     /// Publishes a local tag to the named remote without overwriting a
     /// different remote tag of the same name.
     PushTag(String),
+    /// Deletes the tag of this name from the named remote, whatever object it
+    /// points to there, and keeps the local tag. Like `Delete`, the caller has
+    /// obtained confirmation.
+    DeleteRemoteTag(String),
 }
 
 /// Captured without I/O when the menu opens, and checked again at execution.
@@ -90,7 +94,11 @@ impl Repo {
         };
         let remotes_needed = matches!(
             (reference.kind, &request.operation),
-            (RefKind::Remote, RefOperation::Delete) | (RefKind::Tag, RefOperation::PushTag(_))
+            (RefKind::Remote, RefOperation::Delete)
+                | (
+                    RefKind::Tag,
+                    RefOperation::PushTag(_) | RefOperation::DeleteRemoteTag(_)
+                )
         );
         let (references, remotes) = thread::scope(|scope| -> Result<_> {
             let references = spawn(scope, || self.references(None))?;
@@ -165,7 +173,9 @@ impl Repo {
                     .map(drop)
                 }
             }
-            RefOperation::PushTag(remote) if current.kind == RefKind::Tag => {
+            RefOperation::PushTag(remote) | RefOperation::DeleteRemoteTag(remote)
+                if current.kind == RefKind::Tag =>
+            {
                 if !remotes
                     .as_deref()
                     .unwrap_or_default()
@@ -174,15 +184,18 @@ impl Repo {
                 {
                     return Err(RuleError::MissingRemote(remote.clone()).into());
                 }
-                // Push the reviewed tag object, not whatever the name resolves
-                // to by the time the transport starts.
-                run_write(self.git().args([
-                    "push",
-                    "--no-follow-tags",
-                    "--",
-                    remote,
-                    &format!("{}:{}", current.object_id, current.full_name()),
-                ]))
+                let target = current.full_name();
+                let refspec = if matches!(request.operation, RefOperation::PushTag(_)) {
+                    // Push the reviewed tag object, not whatever the name
+                    // resolves to by the time the transport starts.
+                    format!("{}:{target}", current.object_id)
+                } else {
+                    format!(":{target}")
+                };
+                run_write(
+                    self.git()
+                        .args(["push", "--no-follow-tags", "--", remote, &refspec]),
+                )
             }
             RefOperation::Delete => match current.kind {
                 RefKind::Local => {
