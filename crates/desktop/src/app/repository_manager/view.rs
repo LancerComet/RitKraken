@@ -7,13 +7,15 @@ use ritkraken_git::Repo;
 
 use crate::i18n::tr;
 
-use super::{ICON_SIZE, ManagerMode, RepoList};
+use super::{ICON_SIZE, ManagerMode, RepoList, remove_list_button};
 use crate::app::{
-    Client,
-    theme::palette,
+    Client, Message,
+    system::open_directory,
+    theme::{Palette, palette},
     widgets::{
         Tone, bento_card, button, button_content, error_text, heading, icon,
         loading::{loading_page, opening_message},
+        menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem, menu_style},
         modal::Modal,
     },
 };
@@ -178,6 +180,10 @@ impl Client {
 
     fn open_sources(&self, cx: &mut Context<Self>) -> Div {
         let p = palette(cx);
+        let mut project_rows = Vec::with_capacity(self.saved.projects.len());
+        for (index, path) in self.saved.projects.iter().enumerate() {
+            project_rows.push(self.project_directory_row(index, path, p, cx));
+        }
         div()
             .w(px(218.))
             .flex_shrink_0()
@@ -253,20 +259,95 @@ impl Client {
                         .flex()
                         .flex_col()
                         .gap(px(2.))
-                        .children(self.saved.projects.iter().enumerate().map(|(index, path)| {
-                            let list = RepoList::Project(path.clone());
-                            self.repo_list_button(
-                                ("project", index),
-                                Repo::name_from_path(path),
-                                list,
-                                cx,
-                            )
-                            .h(px(30.))
-                            .rounded(px(8.))
-                        }))
+                        .children(project_rows)
                         .overflow_y_scrollbar(),
                 ),
             )
+    }
+
+    fn project_directory_row(
+        &self,
+        index: usize,
+        path: &std::path::Path,
+        p: Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let row_group: SharedString = format!("project-row-{index}").into();
+        let remove_group: SharedString = format!("remove-project-row-{index}").into();
+        let remove_path = path.to_path_buf();
+        let menu_path = path.to_path_buf();
+        let client = cx.weak_entity();
+        let enabled = !self.session.opening;
+        self.repo_list_button(
+            ("project", index),
+            Repo::name_from_path(path),
+            RepoList::Project(path.to_path_buf()),
+            cx,
+        )
+        .h(px(30.))
+        .rounded(px(8.))
+        .justify_between()
+        .gap(px(4.))
+        .group(row_group.clone())
+        .when(enabled, |row| {
+            row.child(
+                remove_list_button(
+                    ("remove-project", index),
+                    remove_group,
+                    tr!("app.repositories.remove_project"),
+                    p,
+                    cx.listener(move |this, _, window, cx| {
+                        this.remove_project_directory(&remove_path, window, cx);
+                    }),
+                )
+                .size(px(20.))
+                .rounded(px(6.))
+                .invisible()
+                .group_hover(row_group, |style| style.visible()),
+            )
+        })
+        .context_menu(move |popup: PopupMenu, window, _| {
+            let open_path = menu_path.clone();
+            let copy_path = menu_path.clone();
+            let remove_path = menu_path.clone();
+            let open_client = client.clone();
+            let remove_client = client.clone();
+            menu_style(popup, window)
+                .min_w(px(200.))
+                .item(
+                    PopupMenuItem::new(tr!("app.repositories.open_project_folder"))
+                        .disabled(!menu_path.is_dir())
+                        .on_click(move |_, _, cx| {
+                            if let Err(error) = open_directory(&open_path, cx) {
+                                let _ = open_client.update(cx, |this, cx| {
+                                    this.manager.error =
+                                        Some(Message::detail("app.file_menu.reveal_failed", error));
+                                    cx.notify();
+                                });
+                            }
+                        }),
+                )
+                .item(
+                    PopupMenuItem::new(tr!("app.repositories.copy_project_path")).on_click(
+                        move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(
+                                copy_path.to_string_lossy().into_owned(),
+                            ));
+                        },
+                    ),
+                )
+                .separator()
+                .item(
+                    PopupMenuItem::new(tr!("app.repositories.remove_project"))
+                        .disabled(!enabled)
+                        .on_click(move |_, window, cx| {
+                            let _ = remove_client.update(cx, |this, cx| {
+                                this.remove_project_directory(&remove_path, window, cx);
+                            });
+                        }),
+                )
+        })
+        .into_any_element()
     }
 
     fn repo_list_button(
@@ -374,6 +455,7 @@ impl Client {
 
 fn source_label(label: impl Into<SharedString>, glyph: Option<&'static str>) -> Div {
     div()
+        .flex_1()
         .min_w_0()
         .flex()
         .items_center()

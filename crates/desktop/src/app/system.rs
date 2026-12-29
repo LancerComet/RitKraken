@@ -9,6 +9,16 @@ use ritkraken_git::{ExportedFile, FileTarget, Scope};
 use super::{Client, Message, Notice};
 use crate::i18n::tr;
 
+/// Opens a directory in the system file manager.
+pub(super) fn open_directory(path: &Path, cx: &mut App) -> Result<(), String> {
+    #[cfg(windows)]
+    let path = windows::shell_path(path).map_err(|error| error.to_string())?;
+    #[cfg(not(windows))]
+    let path = path.to_path_buf();
+    cx.open_with_system(&path);
+    Ok(())
+}
+
 /// Shows the system folder picker and passes the chosen folder, or the
 /// reason the picker failed, to `chosen`. Cancelling does nothing.
 pub(super) fn choose_directory<V: 'static>(

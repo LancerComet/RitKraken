@@ -341,6 +341,23 @@ impl Client {
             cx.notify();
         }
     }
+
+    pub(super) fn remove_project_directory(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.saved.remove_project(path) {
+            return;
+        }
+        self.saved.save();
+        if matches!(&self.manager.list, RepoList::Project(current) if current == path) {
+            self.change_repo_list(RepoList::Recent, window, cx);
+        } else {
+            cx.notify();
+        }
+    }
 }
 
 pub(in crate::app) fn remove_recent_button(
@@ -349,7 +366,23 @@ pub(in crate::app) fn remove_recent_button(
     p: Palette,
     on_remove: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    let label: SharedString = tr!("app.repositories.remove_recent").into();
+    remove_list_button(
+        id,
+        group,
+        tr!("app.repositories.remove_recent"),
+        p,
+        on_remove,
+    )
+}
+
+pub(super) fn remove_list_button(
+    id: impl Into<ElementId>,
+    group: SharedString,
+    label: impl Into<SharedString>,
+    p: Palette,
+    on_remove: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let label: SharedString = label.into();
     div()
         .id(id)
         .group(group.clone())

@@ -55,10 +55,18 @@ impl SavedRepos {
     }
 
     pub(super) fn remove_recent(&mut self, root: &Path) -> bool {
-        let len = self.recent.len();
-        self.recent.retain(|path| path != root);
-        self.recent.len() != len
+        remove_path(&mut self.recent, root)
     }
+
+    pub(super) fn remove_project(&mut self, root: &Path) -> bool {
+        remove_path(&mut self.projects, root)
+    }
+}
+
+fn remove_path(paths: &mut Vec<PathBuf>, root: &Path) -> bool {
+    let len = paths.len();
+    paths.retain(|path| path != root);
+    paths.len() != len
 }
 
 /// Preferences, in the configuration directory.
@@ -91,5 +99,27 @@ fn write_json(directory: Option<PathBuf>, file: &str, json: &serde_json::Value) 
         if fs::write(&temporary, json.to_string()).is_ok() {
             let _ = fs::rename(temporary, path);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use super::SavedRepos;
+
+    #[test]
+    fn remove_project_removes_matching_entry_and_preserves_order() {
+        let mut saved = SavedRepos {
+            projects: ["Libs", "Projects", "Rulia"].map(PathBuf::from).to_vec(),
+            ..Default::default()
+        };
+        assert!(!saved.remove_project(Path::new("Missing")));
+        assert!(saved.remove_project(Path::new("Projects")));
+        assert_eq!(
+            saved.projects,
+            ["Libs", "Rulia"].map(PathBuf::from).to_vec()
+        );
+        assert!(!saved.remove_project(Path::new("Projects")));
     }
 }
