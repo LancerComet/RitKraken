@@ -1,3 +1,4 @@
+mod highlighting;
 mod view;
 
 use std::sync::Arc;
@@ -6,7 +7,7 @@ use gpui_kit::{
     component::input::{EditorState, InputEvent, Position},
     *,
 };
-use ritkraken_diff::{DiffConflictResolution, DiffFile, DiffState};
+use ritkraken_diff::{DiffConflictResolution, DiffFile, DiffLinePosition, DiffSide, DiffState};
 use ritkraken_git::{ConflictFile, ConflictResolution};
 
 use crate::app::{Client, RepoOperation};
@@ -17,6 +18,8 @@ pub(in crate::app::review) struct ConflictReview {
     pub(super) expected: Arc<ConflictFile>,
     output: Entity<EditorState>,
     sources: [Option<Entity<DiffState>>; 2],
+    source_changes: [Vec<std::ops::Range<usize>>; 2],
+    highlights: highlighting::OutputHighlights,
     document: Option<DiffFile>,
     selected: usize,
     pub(super) dirty: bool,
@@ -43,9 +46,28 @@ impl ConflictReview {
             .ok();
             let output = cx.new(|cx| {
                 EditorState::new(window, cx)
+                    .language(
+                        DiffFile::unchanged(
+                            expected.file.change.path.to_string_lossy().into_owned(),
+                            "",
+                        )
+                        .language(),
+                    )
                     .default_value(text)
                     .line_number(true)
             });
+            let source_text = [&expected.current, &expected.incoming].map(|version| {
+                version
+                    .as_ref()
+                    .map_or(Some(""), |version| version.text.as_deref())
+            });
+            let source_changes = match source_text {
+                [Some(current), Some(incoming)] if expected.unmerged => {
+                    ritkraken_diff::source_changed_lines(current, incoming)
+                }
+                _ => Default::default(),
+            };
+            let highlights = highlighting::OutputHighlights::new(&output, cx);
             let sources = [&expected.current, &expected.incoming].map(|version| {
                 version
                     .as_ref()
@@ -63,17 +85,33 @@ impl ConflictReview {
                         })
                     })
             });
+            for (side, source) in sources.iter().enumerate() {
+                if let (Some(source), Some(range)) = (source, source_changes[side].first()) {
+                    source.update(cx, |state, cx| {
+                        state.scroll_to_line(
+                            DiffLinePosition::new(
+                                state.files()[0].path().clone(),
+                                DiffSide::Modified,
+                                range.start,
+                            ),
+                            cx,
+                        );
+                    });
+                }
+            }
             let edits = cx.subscribe(&output, |this: &mut Self, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.reparse(cx);
                 }
             });
-            Self {
+            let mut review = Self {
                 id,
                 owner,
                 expected,
                 output,
                 sources,
+                source_changes,
+                highlights,
                 document,
                 selected: 0,
                 dirty: false,
@@ -81,7 +119,10 @@ impl ConflictReview {
                 horizontal: cx.new(|_| gpui_kit::base::ResizableState::default()),
                 vertical: cx.new(|_| gpui_kit::base::ResizableState::default()),
                 _edits: edits,
-            }
+            };
+            review.update_highlights(cx);
+            review.reveal(window, cx);
+            review
         })
     }
 
@@ -99,6 +140,7 @@ impl ConflictReview {
         )
         .ok();
         self.selected = self.selected.min(self.count().saturating_sub(1));
+        self.update_highlights(cx);
         cx.notify();
     }
 
@@ -153,6 +195,7 @@ impl ConflictReview {
             (self.selected + self.count() - 1) % self.count()
         };
         self.reveal(window, cx);
+        self.update_highlights(cx);
         cx.notify();
     }
 

@@ -19,6 +19,7 @@ mod controls;
 mod horizontal;
 mod overview;
 mod search;
+mod source_changes;
 mod split;
 mod typography;
 include!(concat!(env!("OUT_DIR"), "/modules.rs"));
@@ -49,14 +50,15 @@ mod highlighter {
 
 use gpui_component::Rope;
 
-#[doc(hidden)]
-pub use horizontal::{horizontal_auto_scroll_delta, step_horizontal_offset};
 pub use diff::{
     Diff, DiffConflictResolution, DiffFile, DiffFileStatus, DiffHunkSeparator, DiffLinePosition,
     DiffMode, DiffParseOptions, DiffSide, DiffState,
 };
+#[doc(hidden)]
+pub use horizontal::{horizontal_auto_scroll_delta, step_horizontal_offset};
 pub use overview::{DiffChangeKind, DiffOverview, DiffOverviewSpan};
 pub use search::{DiffSearch, DiffSearchLabels, DiffSearchMatch};
+pub use source_changes::source_changed_lines;
 pub use typography::{DiffTypography, font_families};
 
 pub fn init(cx: &mut App) {

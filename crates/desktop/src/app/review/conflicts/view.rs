@@ -6,7 +6,8 @@ use gpui_kit::{
     prelude::*,
     *,
 };
-use ritkraken_diff::{DiffConflictResolution, DiffTypography};
+use ritkraken_diff::diff::{DiffDecoration, DiffLineRange};
+use ritkraken_diff::{DiffConflictResolution, DiffSide, DiffTypography};
 use ritkraken_git::{ConflictResolution, has_conflict_markers};
 
 use super::ConflictReview;
@@ -52,6 +53,22 @@ impl ConflictReview {
             |state| {
                 DiffLayout::Inline
                     .viewer(state, wrap, typography)
+                    .decorations(
+                        self.source_changes[side]
+                            .iter()
+                            .filter(|range| !range.is_empty())
+                            .map(|range| {
+                                DiffDecoration::new(DiffLineRange::new(
+                                    state.read(cx).files()[0].path().clone(),
+                                    DiffSide::Modified,
+                                    range.start,
+                                    range.end - 1,
+                                ))
+                                .with_background(rgb(
+                                    if side == 0 { p.success_bg } else { p.info_bg },
+                                ))
+                            }),
+                    )
                     .into_any_element()
             },
         );
@@ -67,9 +84,10 @@ impl ConflictReview {
                     .px(px(10.))
                     .h(px(36.))
                     .flex_shrink_0()
-                    .bg(rgb(p.surface_high))
+                    .bg(rgb(if side == 0 { p.success_bg } else { p.info_bg }))
+                    .border_l_4()
                     .border_b_1()
-                    .border_color(rgb(p.border))
+                    .border_color(rgb(if side == 0 { p.success } else { p.accent }))
                     .child(div().flex_1().min_w_0().truncate().child(tr!(if side == 0 {
                         "app.conflicts.current"
                     } else {
@@ -111,6 +129,7 @@ impl ConflictReview {
 impl Render for ConflictReview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
+        self.update_highlights(cx);
         let owner = self.owner.upgrade();
         let client = owner.as_ref().map(|owner| owner.read(cx));
         let busy = client.is_none_or(|client| !client.tab(self.id).is_some_and(|tab| !tab.busy));

@@ -273,6 +273,7 @@ fn build_theme_config(id: ThemeId, spec: ThemeSpec) -> ThemeConfig {
         ("link_text", s.function),
         ("number", s.constant),
         ("operator", s.operator),
+        ("preproc", s.keyword),
         ("property", s.property),
         ("string", s.string),
         ("string.escape", s.type_name),
